@@ -1,0 +1,968 @@
+<!DOCTYPE html>
+<html lang="ne">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Office Management System (OMS) - यातायात व्यवस्था कार्यालय, बागलुङ</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Awesome for crisp OMS icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <!-- SheetJS Excel Parser -->
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <!-- Nepali Date Picker -->
+    <link href="https://nepalidatetimepicker.github.io/nepali.datepicker/dist/css/nepali.datepicker.v4.0.1.min.css" rel="stylesheet" type="text/css"/>
+    <script src="https://nepalidatetimepicker.github.io/nepali.datepicker/dist/js/nepali.datepicker.v4.0.1.min.js" type="text/javascript"></script>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #eef1f5; }
+        .oms-brand-bg { background-color: #2b415a; }
+        .oms-nav-bg { background-color: #3d5b7c; }
+        .oms-sidebar-bg { background-color: #e9edf2; }
+        .oms-card-shadow { box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col text-slate-800">
+
+    <!-- Gatekeeper Login Screen -->
+    <div id="gatekeeper-lockout" class="fixed inset-0 bg-slate-900/95 flex items-center justify-center z-[100] p-4 backdrop-blur-md">
+        <div class="bg-white rounded-xl shadow-2xl max-w-md w-full p-8 border-t-8 border-[#2b415a] text-center relative overflow-hidden">
+            <img src="logo.jpg" alt="Nepal Gov Logo" onerror="this.src='https://upload.wikimedia.org/wikipedia/commons/2/23/Emblem_of_Nepal.svg'" class="h-20 mx-auto mb-3 bg-white p-1 rounded-lg">
+            <h2 class="text-lg font-bold text-slate-900">यातायात व्यवस्था कार्यालय, बागलुङ</h2>
+            <p class="text-xs text-[#3d5b7c] font-bold mt-0.5 mb-6">Office Management System (OMS) - कर्मचारी लगइन</p>
+            
+            <form id="gatekeeper-form" class="space-y-4 text-left">
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider">प्रयोगकर्ता नाम (User ID)</label>
+                    <input type="text" id="gate-username" required class="w-full mt-1.5 p-3 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-[#3d5b7c] focus:border-[#3d5b7c] outline-none font-mono transition" placeholder="उदा: admin">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider">पासवर्ड (Password)</label>
+                    <input type="password" id="gate-password" required class="w-full mt-1.5 p-3 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-[#3d5b7c] focus:border-[#3d5b7c] outline-none font-mono transition" placeholder="••••••">
+                </div>
+                <button type="submit" class="w-full bg-[#2b415a] hover:bg-[#1f3044] active:scale-[0.99] text-white font-bold py-3 rounded-lg text-sm shadow transition duration-150">
+                    <i class="fa-solid fa-right-to-bracket mr-1.5"></i> सिस्टम भित्र जानुहोस् (Login)
+                </button>
+            </form>
+            <div class="mt-4 pt-3 border-t border-slate-100">
+                <a href="index.html" class="text-xs text-slate-500 hover:text-[#2b415a] font-semibold">← सार्वजनिक खोजी पृष्ठमा जानुहोस् (Public Portal)</a>
+            </div>
+            <p id="gate-error" class="text-xs text-red-600 font-bold mt-4 hidden">⚠️ प्रविष्टि गरिएको विवरण मिलेन ! पुनः प्रयास गर्नुहोस् ।</p>
+        </div>
+    </div>
+
+    <!-- Main OMS Application Interface -->
+    <div id="main-application-interface" class="invisible min-h-screen flex flex-col">
+        
+        <!-- Top OMS Header Bar -->
+        <header class="sticky top-0 z-40 shadow-sm flex flex-col md:flex-row">
+            <!-- Left Brand Box -->
+            <div class="oms-brand-bg text-white w-full md:w-64 shrink-0 px-4 py-3 flex items-center justify-center">
+                <span class="text-lg font-extrabold tracking-wider">OMS</span>
+            </div>
+
+            <!-- Right Top Navigation Bar -->
+            <div class="oms-nav-bg text-white flex-1 px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
+                <div class="flex items-center gap-3">
+                    <button type="button" id="toggle-sidebar-btn" class="text-white/90 hover:text-white p-1.5 rounded hover:bg-white/10 transition" title="Toggle Menu">
+                        <i class="fa-solid fa-bars text-base"></i>
+                    </button>
+                    <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+                        <span class="text-amber-300 font-bold text-sm sm:text-base tracking-tight">Office Management System (OMS)</span>
+                        <span class="text-white font-bold text-sm sm:text-base">यातायात व्यवस्था कार्यालय, बागलुङ</span>
+                    </div>
+                </div>
+
+                <div class="flex items-center gap-3">
+                    <!-- Cloud Firestore Live Status Pill -->
+                    <div id="db-status" class="hidden sm:inline-flex items-center gap-1.5 bg-black/20 text-amber-200 px-2.5 py-1 rounded text-[11px] font-semibold">
+                        <span class="h-2 w-2 rounded-full bg-amber-400 animate-pulse"></span>
+                        <span>Connecting...</span>
+                    </div>
+
+                    <!-- Language Toggle -->
+                    <button type="button" id="lang-toggle-btn" class="text-white/95 hover:text-white text-xs sm:text-sm font-medium flex items-center gap-1.5 px-2 py-1 rounded hover:bg-white/10 transition">
+                        <i class="fa-solid fa-globe"></i>
+                        <span id="lang-label">Language</span>
+                        <i class="fa-solid fa-caret-down text-xs"></i>
+                    </button>
+
+                    <!-- Logout Button -->
+                    <button type="button" onclick="window.location.reload()" class="bg-[#d9534f] hover:bg-[#c9302c] text-white text-xs font-bold px-3 py-1.5 rounded shadow-sm flex items-center gap-1.5 transition">
+                        <i class="fa-solid fa-right-from-bracket"></i>
+                        <span>Logout</span>
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <!-- Main 3-Column OMS Body -->
+        <div class="flex-1 flex flex-col lg:flex-row">
+            
+            <!-- Left Sidebar -->
+            <aside id="oms-sidebar" class="oms-sidebar-bg w-full lg:w-64 shrink-0 border-r border-slate-300/80 p-3 space-y-3">
+                <!-- Profile Header Block -->
+                <div class="flex items-center gap-3 px-2 py-2.5">
+                    <div class="w-12 h-12 rounded-full bg-[#3d5b7c] text-white flex items-center justify-center text-2xl shrink-0 shadow-inner">
+                        <i class="fa-solid fa-user"></i>
+                    </div>
+                    <div class="leading-tight">
+                        <p class="text-sm font-bold text-slate-700">बागलुङ कार्यालय प्रमुख</p>
+                        <p id="logged-role-label" class="text-xs font-semibold text-[#d9534f] mt-0.5">Office Admin</p>
+                    </div>
+                </div>
+
+                <!-- Vertical White Menu Card -->
+                <nav class="bg-white rounded border border-slate-200/90 divide-y divide-slate-200/80 oms-card-shadow text-sm font-medium text-slate-700">
+                    <!-- Licenses (Expandable) -->
+                    <div>
+                        <button type="button" id="menu-licenses-toggle" class="w-full px-3.5 py-2.5 flex items-center justify-between hover:bg-slate-50 transition text-left font-semibold text-slate-800 bg-slate-50/70">
+                            <span class="flex items-center gap-2.5">
+                                <i class="fa-solid fa-id-card w-4 text-center text-slate-700"></i>
+                                <span>Licenses</span>
+                            </span>
+                            <i id="licenses-chevron" class="fa-solid fa-chevron-down text-[10px] text-slate-500 transition-transform"></i>
+                        </button>
+                        <div id="licenses-submenu" class="bg-slate-50/90 border-t border-slate-100 divide-y divide-slate-100 text-xs">
+                            <button type="button" onclick="switchSection('search-section')" class="w-full pl-10 pr-3 py-2 text-left hover:bg-blue-50 hover:text-[#2b415a] font-semibold text-[#2b415a] flex items-center gap-2">
+                                <i class="fa-solid fa-magnifying-glass text-[11px]"></i> Search License
+                            </button>
+                            <button type="button" onclick="switchSection('import-section')" class="w-full pl-10 pr-3 py-2 text-left hover:bg-blue-50 hover:text-[#2b415a] text-slate-600 flex items-center gap-2">
+                                <i class="fa-solid fa-file-excel text-[11px]"></i> Bulk Import (Excel)
+                            </button>
+                            <button type="button" onclick="switchSection('boxes-section')" class="w-full pl-10 pr-3 py-2 text-left hover:bg-blue-50 hover:text-[#2b415a] text-slate-600 flex items-center gap-2">
+                                <i class="fa-solid fa-box-archive text-[11px]"></i> Box & Location Status
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Bulk Import Shortcut -->
+                    <button type="button" onclick="switchSection('import-section')" class="w-full px-3.5 py-2.5 flex items-center justify-between hover:bg-slate-50 transition text-left">
+                        <span class="flex items-center gap-2.5">
+                            <i class="fa-solid fa-comment-sms w-4 text-center text-slate-700"></i>
+                            <span>Bulk Import</span>
+                        </span>
+                        <i class="fa-solid fa-chevron-left text-[10px] text-slate-500"></i>
+                    </button>
+
+                    <!-- Box Tracker Shortcut -->
+                    <button type="button" onclick="switchSection('boxes-section')" class="w-full px-3.5 py-2.5 flex items-center justify-between hover:bg-slate-50 transition text-left">
+                        <span class="flex items-center gap-2.5">
+                            <i class="fa-solid fa-check w-4 text-center text-slate-700"></i>
+                            <span>Box Tracker</span>
+                        </span>
+                        <i class="fa-solid fa-chevron-left text-[10px] text-slate-500"></i>
+                    </button>
+
+                    <!-- Public Portal (Website) -->
+                    <a href="index.html" target="_blank" class="w-full px-3.5 py-2.5 flex items-center justify-between hover:bg-slate-50 transition text-left">
+                        <span class="flex items-center gap-2.5">
+                            <i class="fa-solid fa-globe w-4 text-center text-slate-700"></i>
+                            <span>website (Public Portal)</span>
+                        </span>
+                        <i class="fa-solid fa-arrow-up-right-from-square text-[10px] text-slate-500"></i>
+                    </a>
+
+                    <!-- Reports -->
+                    <button type="button" onclick="filterDistributedReport()" class="w-full px-3.5 py-2.5 flex items-center justify-between hover:bg-slate-50 transition text-left">
+                        <span class="flex items-center gap-2.5">
+                            <i class="fa-solid fa-chart-column w-4 text-center text-slate-700"></i>
+                            <span>reports (वितरण विवरण)</span>
+                        </span>
+                        <i class="fa-solid fa-chevron-left text-[10px] text-slate-500"></i>
+                    </button>
+
+                    <!-- Staff Account Management -->
+                    <button type="button" id="btn-open-admin" class="w-full px-3.5 py-2.5 flex items-center justify-between hover:bg-slate-50 transition text-left">
+                        <span class="flex items-center gap-2.5">
+                            <i class="fa-solid fa-users-gear w-4 text-center text-slate-700"></i>
+                            <span>Staff Accounts</span>
+                        </span>
+                        <i class="fa-solid fa-chevron-left text-[10px] text-slate-500"></i>
+                    </button>
+                </nav>
+            </aside>
+
+            <!-- Center Main Workspace -->
+            <main class="flex-1 p-4 sm:p-6">
+                
+                <!-- SECTION 1: Search License -->
+                <div id="search-section" class="bg-white rounded border border-slate-200/90 oms-card-shadow">
+                    <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
+                        <h2 id="main-panel-title" class="text-2xl font-normal text-slate-800 tracking-tight">search license</h2>
+                        <span id="record-badge" class="text-xs text-slate-500 font-medium"></span>
+                    </div>
+
+                    <!-- Stacked "or [ input ]" Search Form -->
+                    <form id="oms-search-form" class="px-6 py-8 max-w-xl mx-auto space-y-4">
+                        <div class="flex items-center gap-3">
+                            <span class="text-sm font-bold text-slate-800 w-6 text-right">or</span>
+                            <input type="text" id="search-license-no" placeholder="license number" class="flex-1 px-3 py-1.5 border border-slate-400 rounded-sm text-sm text-slate-800 focus:outline-none focus:border-[#3d5b7c] focus:ring-1 focus:ring-[#3d5b7c]">
+                        </div>
+
+                        <div class="flex items-center gap-3">
+                            <span class="text-sm font-bold text-slate-800 w-6 text-right">or</span>
+                            <input type="text" id="search-name" placeholder="name" class="flex-1 px-3 py-1.5 border border-slate-400 rounded-sm text-sm text-slate-800 focus:outline-none focus:border-[#3d5b7c] focus:ring-1 focus:ring-[#3d5b7c]">
+                        </div>
+
+                        <div class="flex items-center gap-3">
+                            <span class="text-sm font-bold text-slate-800 w-6 text-right">or</span>
+                            <input type="text" id="search-mobile" placeholder="mobile / box no" class="flex-1 px-3 py-1.5 border border-slate-400 rounded-sm text-sm text-slate-800 focus:outline-none focus:border-[#3d5b7c] focus:ring-1 focus:ring-[#3d5b7c]">
+                        </div>
+
+                        <div class="pl-9 pt-1 flex items-center gap-2.5">
+                            <button type="submit" class="bg-[#28a745] hover:bg-[#218838] active:scale-[0.99] text-white text-sm font-medium px-4 py-1.5 rounded shadow-sm flex items-center gap-1.5 transition">
+                                <i class="fa-solid fa-magnifying-glass text-xs"></i>
+                                <span>search</span>
+                            </button>
+                            <button type="button" id="reset-btn" class="bg-slate-200 hover:bg-slate-300 text-slate-700 text-xs font-semibold px-3 py-2 rounded transition hidden">
+                                Reset / Show All
+                            </button>
+                        </div>
+                    </form>
+
+                    <!-- Search Results Table -->
+                    <div class="px-6 pb-6">
+                        <div class="overflow-x-auto rounded border border-slate-200 max-h-[520px]">
+                            <table class="w-full text-left border-collapse">
+                                <thead class="sticky top-0 z-10">
+                                    <tr class="bg-slate-100 text-slate-700 uppercase text-[11px] font-bold tracking-wider border-b border-slate-200">
+                                        <th class="p-3">बक्स र स्थान (Box & Location)</th>
+                                        <th class="p-3">लाइसेन्स नं. (License No)</th>
+                                        <th class="p-3">चालकको नाम (Name)</th>
+                                        <th class="p-3">बुझिलिने विवरण र मिति</th>
+                                        <th class="p-3 text-right">कार्य (Action)</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="license-table-body" class="text-slate-700 text-xs sm:text-sm divide-y divide-slate-200"></tbody>
+                            </table>
+                        </div>
+                        <p id="table-limit-note" class="text-[11px] text-slate-400 mt-2 text-right"></p>
+                    </div>
+                </div>
+
+                <!-- SECTION 2: Bulk Import Excel/CSV -->
+                <div id="import-section" class="hidden bg-white rounded border border-slate-200/90 oms-card-shadow">
+                    <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
+                        <h2 class="text-xl font-normal text-slate-800">bulk import licenses (Excel / CSV)</h2>
+                        <button type="button" onclick="switchSection('search-section')" class="text-xs text-[#3d5b7c] font-bold hover:underline">← Back to Search</button>
+                    </div>
+                    <div class="p-6 max-w-xl mx-auto space-y-4">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">बक्स रहने स्थान (Box Location)</label>
+                            <input type="text" id="import-box-location" placeholder="उदा: कोठा नं २, र्याक-A (Rack-A)" class="w-full p-2.5 border border-slate-300 rounded text-sm outline-none focus:border-[#3d5b7c]">
+                        </div>
+                        <label class="flex flex-col items-center justify-center border-2 border-dashed border-slate-300 rounded-lg p-8 cursor-pointer hover:border-[#3d5b7c] hover:bg-slate-50 transition">
+                            <i class="fa-solid fa-file-excel text-3xl text-[#28a745] mb-2"></i>
+                            <span class="text-sm font-bold text-slate-700">फाइल छान्नुहोस् (.xlsx, .xls, .csv)</span>
+                            <span class="text-xs text-slate-400 mt-1">सिधै Cloud Firestore (baglung-license-db) मा अपलोड हुनेछ</span>
+                            <input type="file" id="excel-file-input" accept=".xlsx, .xls, .csv" multiple class="hidden" />
+                        </label>
+                        <p id="import-progress" class="text-xs font-bold text-amber-800 hidden text-center bg-amber-50 p-3 rounded border border-amber-200"></p>
+                    </div>
+                </div>
+
+                <!-- SECTION 3: Box & Location Status -->
+                <div id="boxes-section" class="hidden bg-white rounded border border-slate-200/90 oms-card-shadow">
+                    <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
+                        <h2 class="text-xl font-normal text-slate-800">box & location status (बक्स स्थिति)</h2>
+                        <button type="button" onclick="switchSection('search-section')" class="text-xs text-[#3d5b7c] font-bold hover:underline">← Back to Search</button>
+                    </div>
+                    <div id="box-tracker-list" class="p-6 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3"></div>
+                </div>
+
+            </main>
+
+            <!-- Right Stat Cards Column (OMS Split-Icon Design) -->
+            <aside class="w-full lg:w-72 shrink-0 p-4 lg:pl-0 lg:py-6 space-y-4">
+                
+                <!-- Card 1: Today's distributed Licenses -->
+                <div onclick="filterTodayDistributed()" class="cursor-pointer bg-white rounded border border-slate-200/90 oms-card-shadow flex overflow-hidden hover:shadow-md transition">
+                    <div class="oms-brand-bg text-white w-24 flex items-center justify-center text-3xl shrink-0">
+                        <i class="fa-regular fa-flag"></i>
+                    </div>
+                    <div class="p-3.5 flex-1 flex flex-col justify-between">
+                        <p class="text-xs text-slate-600 font-medium">Today's distributed</p>
+                        <p class="text-xs text-slate-600 font-medium mt-0.5">Licenses</p>
+                        <p id="today-distributed-count" class="text-sm font-extrabold text-slate-900 mt-2">0</p>
+                    </div>
+                </div>
+
+                <!-- Card 2: Total Licenses -->
+                <div onclick="resetSearch()" class="cursor-pointer bg-white rounded border border-slate-200/90 oms-card-shadow flex overflow-hidden hover:shadow-md transition">
+                    <div class="bg-[#17a2b8] text-white w-24 flex items-center justify-center text-3xl shrink-0">
+                        <i class="fa-solid fa-calculator"></i>
+                    </div>
+                    <div class="p-3.5 flex-1 flex flex-col justify-between">
+                        <p class="text-xs text-slate-600 font-medium">Total</p>
+                        <p class="text-xs text-slate-600 font-medium mt-0.5">Licenses</p>
+                        <p id="total-count" class="text-sm font-extrabold text-slate-900 mt-2">0</p>
+                    </div>
+                </div>
+
+                <!-- Card 3: Received / In Box Licenses -->
+                <div onclick="filterInBoxOnly()" class="cursor-pointer bg-white rounded border border-slate-200/90 oms-card-shadow flex overflow-hidden hover:shadow-md transition">
+                    <div class="bg-[#ffc107] text-[#2b415a] w-24 flex items-center justify-center text-3xl shrink-0">
+                        <i class="fa-solid fa-envelope"></i>
+                    </div>
+                    <div class="p-3.5 flex-1 flex flex-col justify-between">
+                        <p class="text-xs text-slate-600 font-medium">Received (In Box)</p>
+                        <p class="text-xs text-slate-600 font-medium mt-0.5">Licenses</p>
+                        <p id="pending-count" class="text-sm font-extrabold text-slate-900 mt-2">0</p>
+                    </div>
+                </div>
+
+                <!-- Card 4: Distributed Licenses -->
+                <div onclick="filterDistributedReport()" class="cursor-pointer bg-white rounded border border-slate-200/90 oms-card-shadow flex overflow-hidden hover:shadow-md transition">
+                    <div class="bg-[#28a745] text-white w-24 flex items-center justify-center text-3xl shrink-0">
+                        <i class="fa-regular fa-bookmark"></i>
+                    </div>
+                    <div class="p-3.5 flex-1 flex flex-col justify-between">
+                        <p class="text-xs text-slate-600 font-medium">Distributed</p>
+                        <p class="text-xs text-slate-600 font-medium mt-0.5">Licenses</p>
+                        <p id="distributed-count" class="text-sm font-extrabold text-slate-900 mt-2">0</p>
+                    </div>
+                </div>
+
+            </aside>
+        </div>
+
+        <!-- OMS Footer -->
+        <footer class="bg-white border-t border-slate-300/80 px-6 py-3 flex flex-col sm:flex-row justify-between items-center text-xs text-slate-600">
+            <p class="font-bold">Copyright © OMS, 2026, All rights reserved.</p>
+            <p class="font-semibold mt-1 sm:mt-0">यातायात व्यवस्था कार्यालय, बागलुङ | गण्डकी प्रदेश</p>
+        </footer>
+    </div>
+
+    <!-- Handout Receipt Modal -->
+    <div id="handout-modal" class="fixed inset-0 bg-slate-900/60 flex items-center justify-center hidden z-50 p-4 backdrop-blur-sm">
+        <div class="bg-white rounded-xl shadow-2xl max-w-md w-full p-6 border-t-8 border-[#28a745]">
+            <h3 class="text-lg font-bold text-slate-900 mb-1">लाइसेन्स हस्तान्तरण विवरण</h3>
+            <div id="modal-license-info" class="text-xs bg-emerald-50 p-3 rounded-lg border border-emerald-200 mb-4 space-y-1"></div>
+            
+            <form id="handout-form" class="space-y-4">
+                <input type="hidden" id="modal-doc-id">
+                
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1.5">बुझिलिनेको प्रकार (Receiving Option)</label>
+                    <div class="grid grid-cols-2 gap-3">
+                        <label class="flex items-center gap-2 p-2.5 rounded-lg border border-slate-200 cursor-pointer bg-slate-50 has-[:checked]:border-[#28a745] has-[:checked]:bg-emerald-50 transition">
+                            <input type="radio" name="receiver-type" value="self" checked class="accent-[#28a745]">
+                            <span class="text-xs font-bold text-slate-800">आफैं (Self)</span>
+                        </label>
+                        <label class="flex items-center gap-2 p-2.5 rounded-lg border border-slate-200 cursor-pointer bg-slate-50 has-[:checked]:border-[#28a745] has-[:checked]:bg-emerald-50 transition">
+                            <input type="radio" name="receiver-type" value="representative" class="accent-[#28a745]">
+                            <span class="text-xs font-bold text-slate-800">प्रतिनिधि (Representative)</span>
+                        </label>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">बुझ्ने व्यक्तिको नाम (Receiver Name)</label>
+                    <input type="text" id="receiver-name" required class="w-full p-2.5 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-[#28a745] outline-none">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">सम्पर्क मोबाइल नम्बर (Mobile Number)</label>
+                    <input type="tel" id="receiver-phone" required class="w-full p-2.5 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-[#28a745] outline-none font-mono" placeholder="98XXXXXXXX">
+                </div>
+                
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">बुझिलिएको मिति (नेपाली मिति - वि.सं. / B.S.)</label>
+                    <input type="text" id="nepali-date-input" required class="w-full p-2.5 border border-emerald-300 rounded-lg text-sm outline-none font-mono font-bold text-emerald-900 bg-emerald-50/50" placeholder="YYYY-MM-DD">
+                </div>
+
+                <div class="flex justify-end gap-2.5 pt-4 border-t border-slate-100">
+                    <button type="button" id="btn-close-modal" class="px-4 py-2 bg-slate-100 text-slate-700 text-xs font-bold rounded-lg hover:bg-slate-200 transition">बन्द गर्नुहोस्</button>
+                    <button type="submit" class="px-4 py-2 bg-[#28a745] text-white rounded-lg text-xs font-bold shadow hover:bg-[#218838] transition">वितरण पुष्टि गर्नुहोस्</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Admin Account Modal -->
+    <div id="admin-modal" class="fixed inset-0 bg-slate-900/60 flex items-center justify-center hidden z-50 p-4 backdrop-blur-sm">
+        <div class="bg-white rounded-xl shadow-2xl max-w-lg w-full p-6 border-t-8 border-[#2b415a]">
+            <h3 class="text-lg font-bold text-slate-900 mb-4">👤 कर्मचारी खाता व्यवस्थापन</h3>
+            
+            <form id="create-user-form" class="bg-slate-50 p-4 rounded-lg border border-slate-200 mb-4 space-y-3">
+                <p class="text-xs font-bold text-slate-700 uppercase tracking-wider">नयाँ खाता थप्नुहोस्</p>
+                <div class="grid grid-cols-2 gap-2">
+                    <input type="text" id="new-username" required placeholder="प्रयोगकर्ता नाम" class="p-2 border border-slate-300 text-xs rounded outline-none bg-white">
+                    <input type="password" id="new-password" required placeholder="पासवर्ड" class="p-2 border border-slate-300 text-xs rounded outline-none bg-white">
+                </div>
+                <div class="flex justify-between items-center pt-1">
+                    <select id="new-role" class="p-2 border border-slate-300 text-xs bg-white rounded outline-none font-semibold">
+                        <option value="Clerk">Counter Clerk (कर्मचारी)</option>
+                        <option value="Admin">Office Admin (प्रशासक)</option>
+                    </select>
+                    <button type="submit" class="bg-[#2b415a] text-white px-4 py-2 text-xs font-bold rounded hover:bg-[#1f3044] transition shadow">खाता थप्नुहोस्</button>
+                </div>
+            </form>
+
+            <div>
+                <p class="text-xs font-bold text-slate-700 mb-2">सक्रिय प्रयोगकर्ताहरू:</p>
+                <div class="max-h-36 overflow-y-auto border border-slate-200 rounded bg-slate-50 text-xs">
+                    <table class="w-full text-left">
+                        <thead class="bg-slate-100 text-slate-600 font-bold border-b border-slate-200">
+                            <tr><th class="p-2">User ID</th><th class="p-2">Role</th></tr>
+                        </thead>
+                        <tbody id="users-table-list" class="divide-y divide-slate-200"></tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="flex justify-end pt-4 border-t border-slate-100 mt-4">
+                <button type="button" id="btn-close-admin" class="px-4 py-2 bg-slate-100 text-slate-700 text-xs font-bold rounded hover:bg-slate-200">बन्द गर्नुहोस्</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main Logic Script (Connected to Firebase Cloud Firestore: baglung-license-db) -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+        import { getFirestore, collection, doc, getDoc, getDocs, setDoc, updateDoc, writeBatch } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+        const firebaseConfig = {
+          apiKey: "AIzaSyBKu0lh1Et4dgA1x16Kt1SRV0qHlisWkYg",
+          authDomain: "baglung-license-db.firebaseapp.com",
+          databaseURL: "https://baglung-license-db-default-rtdb.firebaseio.com",
+          projectId: "baglung-license-db",
+          storageBucket: "baglung-license-db.firebasestorage.app",
+          messagingSenderId: "313277714687",
+          appId: "1:313277714687:web:dc47df4aa703f0ec26fcca"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const db = getFirestore(app);
+
+        let licenses = [];
+        let systemUsers = [{ username: "admin", role: "Office Admin" }];
+        let currentOriginalName = "";
+        let useNepaliDigits = true;
+        const MAX_BOX_CAPACITY = 50;
+
+        const tableBody = document.getElementById('license-table-body');
+        const usersTableBody = document.getElementById('users-table-list');
+        const boxTrackerList = document.getElementById('box-tracker-list');
+        const modal = document.getElementById('handout-modal');
+        const adminModal = document.getElementById('admin-modal');
+        const excelInput = document.getElementById('excel-file-input');
+
+        const inputLic = document.getElementById('search-license-no');
+        const inputName = document.getElementById('search-name');
+        const inputMobile = document.getElementById('search-mobile');
+        const resetBtn = document.getElementById('reset-btn');
+
+        function toNepaliDigits(num) {
+            if (!useNepaliDigits) return String(num);
+            const nep = ['०', '१', '२', '३', '४', '५', '६', '७', '८', '९'];
+            return String(num).replace(/[0-9]/g, d => nep[d]);
+        }
+
+        // Sidebar & Language Controls
+        document.getElementById('toggle-sidebar-btn').addEventListener('click', () => {
+            document.getElementById('oms-sidebar').classList.toggle('hidden');
+        });
+
+        document.getElementById('menu-licenses-toggle').addEventListener('click', () => {
+            document.getElementById('licenses-submenu').classList.toggle('hidden');
+            document.getElementById('licenses-chevron').classList.toggle('-rotate-90');
+        });
+
+        document.getElementById('lang-toggle-btn').addEventListener('click', () => {
+            useNepaliDigits = !useNepaliDigits;
+            document.getElementById('lang-label').innerText = useNepaliDigits ? 'नेपाली (NP)' : 'English (EN)';
+            updateStatsOnly();
+        });
+
+        window.switchSection = function(sectionId) {
+            ['search-section', 'import-section', 'boxes-section'].forEach(id => {
+                document.getElementById(id).classList.add('hidden');
+            });
+            document.getElementById(sectionId).classList.remove('hidden');
+        };
+
+        window.addEventListener('DOMContentLoaded', () => {
+            const dateInput = document.getElementById("nepali-date-input");
+            if (dateInput && typeof dateInput.nepaliDatePicker === 'function') {
+                dateInput.nepaliDatePicker({
+                    ndpYear: true,
+                    ndpMonth: true,
+                    ndpYearCount: 20,
+                    readOnlyInput: true
+                });
+            }
+        });
+
+        // Gatekeeper Login
+        document.getElementById('gatekeeper-form').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            const u = document.getElementById('gate-username').value.trim();
+            const p = document.getElementById('gate-password').value.trim();
+            const errorEl = document.getElementById('gate-error');
+            
+            errorEl.innerText = "⏳ प्रमाणीकरण हुँदैछ, कृपया पर्खनुहोस्...";
+            errorEl.classList.remove('hidden');
+            errorEl.className = "text-xs text-amber-600 font-bold mt-4";
+
+            if (u === "admin" && p === "522051") {
+                enterSystem("Office Admin");
+                return;
+            }
+
+            try {
+                const userSnap = await getDoc(doc(db, "users", u));
+                if (userSnap.exists() && userSnap.data().password === p) {
+                    enterSystem(userSnap.data().role || "Counter Clerk");
+                } else {
+                    showLoginError();
+                }
+            } catch (err) {
+                console.error(err);
+                showLoginError();
+            }
+        });
+
+        function enterSystem(roleName) {
+            document.getElementById('gatekeeper-lockout').classList.add('hidden');
+            document.getElementById('main-application-interface').classList.remove('invisible');
+            document.getElementById('logged-role-label').innerText = roleName;
+            loadFromCloud();
+        }
+
+        function showLoginError() {
+            const errorEl = document.getElementById('gate-error');
+            errorEl.innerText = "⚠️ प्रविष्टि गरिएको विवरण मिलेन ! पुनः प्रयास गर्नुहोस् ।";
+            errorEl.className = "text-xs text-red-600 font-bold mt-4";
+            errorEl.classList.remove('hidden');
+        }
+
+        // Load Licenses & Users from Cloud Firestore
+        async function loadFromCloud() {
+            const dbStatusEl = document.getElementById('db-status');
+            try {
+                const licSnap = await getDocs(collection(db, "licenses"));
+                licenses = [];
+                licSnap.forEach(docItem => {
+                    const d = docItem.data();
+                    licenses.push({
+                        docId: docItem.id,
+                        id: d.id || d.number || docItem.id,
+                        name: d.name || d.app_name || 'N/A',
+                        boxNumber: d.boxNumber || d.box_no || '1',
+                        boxLocation: d.boxLocation || 'कार्यालय काउन्टर',
+                        category: d.category || '',
+                        status: d.status || 'In Box',
+                        receiver: d.receiver || '',
+                        phone: d.phone || '',
+                        dateHanded: d.dateHanded || ''
+                    });
+                });
+
+                const userSnap = await getDocs(collection(db, "users"));
+                const loadedUsers = [];
+                userSnap.forEach(uDoc => {
+                    const uData = uDoc.data();
+                    if (uData.username !== "admin") {
+                        loadedUsers.push({ username: uData.username, role: uData.role || "Clerk" });
+                    }
+                });
+                systemUsers = [{ username: "admin", role: "Office Admin" }, ...loadedUsers];
+                
+                dbStatusEl.className = "hidden sm:inline-flex items-center gap-1.5 bg-emerald-500/20 text-emerald-200 px-2.5 py-1 rounded text-[11px] font-semibold";
+                dbStatusEl.innerHTML = `<span class="h-2 w-2 rounded-full bg-emerald-400"></span><span>Cloud Synced</span>`;
+                
+                applySearchFilters();
+                renderUsersList();
+            } catch (err) {
+                console.error(err);
+                dbStatusEl.className = "hidden sm:inline-flex items-center gap-1.5 bg-rose-500/30 text-rose-100 px-2.5 py-1 rounded text-[11px] font-semibold";
+                dbStatusEl.innerHTML = `<span class="h-2 w-2 rounded-full bg-rose-400"></span><span>DB Error</span>`;
+            }
+        }
+
+        document.getElementById('btn-open-admin').addEventListener('click', () => adminModal.classList.remove('hidden'));
+        document.getElementById('btn-close-admin').addEventListener('click', () => adminModal.classList.add('hidden'));
+        document.getElementById('btn-close-modal').addEventListener('click', () => modal.classList.add('hidden'));
+
+        // Create User
+        document.getElementById('create-user-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const username = document.getElementById('new-username').value.trim();
+            const password = document.getElementById('new-password').value.trim();
+            const role = document.getElementById('new-role').value;
+
+            if (!username || !password) return;
+            if (systemUsers.some(u => u.username === username)) {
+                return alert(`⚠️ प्रयोगकर्ता '${username}' पहिल्यै दर्ता भइसकेको छ!`);
+            }
+
+            try {
+                await setDoc(doc(db, "users", username), { username, password, role });
+                systemUsers.push({ username, role });
+                renderUsersList();
+                alert(`सफलतापूर्वक प्रयोगकर्ता '${username}' सुरक्षित भयो !`);
+                document.getElementById('create-user-form').reset();
+            } catch (err) {
+                alert("खाता सुरक्षित गर्न त्रुटि भयो: " + err.message);
+            }
+        });
+
+        function renderUsersList() {
+            usersTableBody.innerHTML = "";
+            systemUsers.forEach(u => {
+                const row = document.createElement('tr');
+                row.className = "border-b border-slate-200 text-xs";
+                row.innerHTML = `<td class="p-2 font-mono font-semibold">${u.username}</td><td class="p-2 font-bold text-[#2b415a]">${u.role}</td>`;
+                usersTableBody.appendChild(row);
+            });
+        }
+
+        // Bulk Excel / CSV Import
+        excelInput.addEventListener('change', async function(e) {
+            const files = e.target.files;
+            if (!files || files.length === 0) return;
+
+            const boxLocationInput = document.getElementById('import-box-location').value.trim() || 'कार्यालय काउन्टर';
+            const progressEl = document.getElementById('import-progress');
+            progressEl.classList.remove('hidden');
+            progressEl.innerText = "⏳ Excel फाइलहरू पढ्दैछ...";
+
+            const existingIds = new Set(licenses.map(l => l.docId));
+            const currentMetrics = getBoxMetrics();
+            const uploadMap = new Map();
+
+            for (let file of files) {
+                const buffer = await file.arrayBuffer();
+                const workbook = XLSX.read(buffer, { type: 'array' });
+
+                workbook.SheetNames.forEach(sheetName => {
+                    const rows = XLSX.utils.sheet_to_json(workbook.Sheets[sheetName], { raw: false, defval: "" });
+
+                    rows.forEach(row => {
+                        const rawLicenseNo = (row['DRIVING_LICENSE_NO'] || row['number'] || row['LicenseNo'] || row['लाइसेन्स नं'] || '').toString().trim().toUpperCase();
+                        const fullName = (row['NAME'] || row['app_name'] || row['app _name'] || row['Name'] || `${(row['GIVEN_NAME'] || '').trim()} ${(row['SURNAME'] || '').trim()}`).trim();
+                        const cleanId = rawLicenseNo.replace(/[^A-Z0-9]/g, "");
+
+                        if (!cleanId || !fullName) return;
+                        if (existingIds.has(cleanId) || uploadMap.has(cleanId)) return;
+
+                        const excelBox = (row['box_no'] || row['boxNumber'] || row['BoxNo'] || '').toString().trim();
+                        const targetBox = excelBox || getNextOpenBoxNumber(currentMetrics);
+
+                        if (!excelBox) {
+                            if (!currentMetrics[targetBox]) currentMetrics[targetBox] = { total: 0, pending: 0, location: boxLocationInput };
+                            currentMetrics[targetBox].total++;
+                        }
+
+                        uploadMap.set(cleanId, {
+                            id: rawLicenseNo,
+                            number: rawLicenseNo,
+                            name: fullName,
+                            app_name: fullName,
+                            category: (row['category'] || row['Category'] || '').toString().trim(),
+                            office_visit_date: (row['office_visit_date'] || row['PrintDate'] || '').toString().trim(),
+                            boxNumber: targetBox,
+                            box_no: targetBox,
+                            boxLocation: boxLocationInput,
+                            status: "In Box",
+                            receiver: "",
+                            phone: "",
+                            dateHanded: ""
+                        });
+                    });
+                });
+            }
+
+            const recordsToUpload = Array.from(uploadMap.entries());
+            if (recordsToUpload.length === 0) {
+                progressEl.innerText = "ℹ️ कुनै नयाँ रेकर्ड भेटिएन (सबै पहिल्यै दर्ता भइसकेका छन्)।";
+                excelInput.value = "";
+                return;
+            }
+
+            const CHUNK_SIZE = 450;
+            let uploadedCount = 0;
+
+            try {
+                for (let i = 0; i < recordsToUpload.length; i += CHUNK_SIZE) {
+                    const chunk = recordsToUpload.slice(i, i + CHUNK_SIZE);
+                    const batch = writeBatch(db);
+
+                    chunk.forEach(([cleanId, record]) => {
+                        batch.set(doc(db, "licenses", cleanId), record, { merge: true });
+                    });
+
+                    await batch.commit();
+                    uploadedCount += chunk.length;
+                    progressEl.innerText = `☁️ Cloud Firestore मा अपलोड हुँदैछ... (${uploadedCount} / ${recordsToUpload.length})`;
+                }
+
+                progressEl.innerText = `✅ सफलतापूर्वक ${uploadedCount} नयाँ रेकर्डहरू Cloud मा सुरक्षित गरियो !`;
+                excelInput.value = "";
+                await loadFromCloud();
+            } catch (err) {
+                console.error(err);
+                progressEl.innerText = "❌ अपलोड त्रुटि: " + err.message;
+            }
+        });
+
+        document.querySelectorAll('input[name="receiver-type"]').forEach(radio => {
+            radio.addEventListener('change', (e) => toggleReceiverType(e.target.value));
+        });
+
+        function toggleReceiverType(type) {
+            const receiverInput = document.getElementById('receiver-name');
+            if (type === 'self') {
+                receiverInput.value = currentOriginalName;
+                receiverInput.readOnly = true;
+                receiverInput.classList.add('bg-slate-100');
+            } else {
+                receiverInput.value = "";
+                receiverInput.readOnly = false;
+                receiverInput.classList.remove('bg-slate-100');
+                receiverInput.focus();
+            }
+        }
+
+        function getAutoNepaliDate() {
+            try {
+                if (typeof NepaliFunctions !== "undefined" && typeof NepaliFunctions.GetCurrentBsDate === "function") {
+                    const nepDateObj = NepaliFunctions.GetCurrentBsDate();
+                    return `${nepDateObj.year}-${String(nepDateObj.month).padStart(2, '0')}-${String(nepDateObj.day).padStart(2, '0')}`;
+                }
+            } catch (e) {}
+
+            const now = new Date();
+            let nepYear = now.getFullYear() + 57;
+            let nepMonth = now.getMonth() + 5;
+            let nepDay = now.getDate() + 15;
+            if (nepDay > 30) { nepDay -= 30; nepMonth += 1; }
+            if (nepMonth > 12) { nepMonth -= 12; nepYear += 1; }
+            return `${nepYear}-${String(nepMonth).padStart(2, '0')}-${String(nepDay).padStart(2, '0')}`;
+        }
+
+        // Submit Handout
+        document.getElementById('handout-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const docId = document.getElementById('modal-doc-id').value;
+            const receiverType = document.querySelector('input[name="receiver-type"]:checked').value;
+            const receiver = document.getElementById('receiver-name').value;
+            const phone = document.getElementById('receiver-phone').value;
+            const nepaliDateSelected = document.getElementById('nepali-date-input').value;
+            
+            const receiverFinalText = receiverType === 'self' ? `${receiver} (आफैं)` : `${receiver} (प्रतिनिधि)`;
+            const finalNepaliTimestamp = `${nepaliDateSelected} (वि.सं.)`;
+
+            modal.classList.add('hidden');
+
+            try {
+                await updateDoc(doc(db, "licenses", docId), {
+                    status: "Distributed",
+                    receiver: receiverFinalText,
+                    phone: phone,
+                    dateHanded: finalNepaliTimestamp
+                });
+                alert("वितरण विवरण सफलतापूर्वक Cloud मा अपडेट गरियो ।");
+                await loadFromCloud();
+            } catch (err) {
+                alert("अपडेट गर्न समस्या भयो: " + err.message);
+            }
+        });
+
+        function getBoxMetrics() {
+            let boxMap = {};
+            licenses.forEach(l => {
+                const bNum = String(l.boxNumber || 1);
+                const bLoc = l.boxLocation || 'कार्यालय काउन्टर';
+                if (!boxMap[bNum]) boxMap[bNum] = { total: 0, pending: 0, location: bLoc };
+                boxMap[bNum].total++;
+                if (l.status === 'In Box') boxMap[bNum].pending++;
+            });
+            return boxMap;
+        }
+
+        function getNextOpenBoxNumber(boxMetrics) {
+            let currentBox = 1;
+            while (true) {
+                if (!boxMetrics[String(currentBox)] || boxMetrics[String(currentBox)].total < MAX_BOX_CAPACITY) return String(currentBox);
+                currentBox++;
+            }
+        }
+
+        function updateStatsOnly() {
+            const todayBsDate = getAutoNepaliDate();
+            const todayCount = licenses.filter(l => l.status === 'Distributed' && (l.dateHanded || "").includes(todayBsDate)).length;
+            const totalCount = licenses.length;
+            const pendingCount = licenses.filter(l => l.status === 'In Box').length;
+            const distCount = licenses.filter(l => l.status === 'Distributed').length;
+
+            document.getElementById('today-distributed-count').innerText = toNepaliDigits(todayCount);
+            document.getElementById('total-count').innerText = toNepaliDigits(totalCount);
+            document.getElementById('pending-count').innerText = toNepaliDigits(pendingCount);
+            document.getElementById('distributed-count').innerText = toNepaliDigits(distCount);
+        }
+
+        function renderTableAndBoxes(filteredList, labelText = "") {
+            tableBody.innerHTML = "";
+            const boxMetrics = getBoxMetrics();
+
+            // Populate Boxes Grid
+            boxTrackerList.innerHTML = "";
+            Object.keys(boxMetrics).sort((a, b) => a.localeCompare(b, undefined, { numeric: true })).forEach(boxNum => {
+                const totalInBox = boxMetrics[boxNum].total;
+                const pendingInBox = boxMetrics[boxNum].pending;
+                const locationStr = boxMetrics[boxNum].location;
+                const div = document.createElement('div');
+                div.className = "p-3.5 border border-slate-200 rounded bg-slate-50 text-xs font-bold flex justify-between items-center";
+                div.innerHTML = `
+                    <div>
+                        <span class="text-[#2b415a] text-sm">📦 बक्स नं ${boxNum}</span>
+                        <p class="text-[11px] text-slate-500 font-normal mt-0.5">📍 ${locationStr}</p>
+                    </div>
+                    <span class="bg-white px-2.5 py-1 rounded border border-slate-300 text-slate-800" title="बाँकी / जम्मा">${pendingInBox}/${totalInBox}</span>
+                `;
+                boxTrackerList.appendChild(div);
+            });
+
+            const displaySlice = filteredList.slice(0, 200);
+            const limitNote = document.getElementById('table-limit-note');
+            if (filteredList.length > 200) {
+                limitNote.innerText = `कुल ${filteredList.length} मध्ये पहिलो २०० नतिजा देखाइएको छ। विशिष्ट रेकर्डको लागि माथि खोज्नुहोस्।`;
+            } else {
+                limitNote.innerText = `कुल ${filteredList.length} नतिजा देखाइएको छ।`;
+            }
+            document.getElementById('record-badge').innerText = labelText;
+
+            displaySlice.forEach((license) => {
+                const boxLoc = license.boxLocation || "कार्यालय काउन्टर";
+                let handoutDetailsHTML = `<span class="inline-flex items-center gap-1 text-amber-800 bg-amber-50 border border-amber-200 px-2.5 py-0.5 rounded text-xs font-semibold">📥 बक्समा छ</span>`;
+                
+                if (license.status === "Distributed") {
+                    handoutDetailsHTML = `
+                        <div class="text-xs space-y-0.5 bg-emerald-50/70 p-2 border border-emerald-200 rounded">
+                            <p class="text-slate-800"><span class="text-slate-500">👤 बुझ्ने:</span> <strong class="text-slate-900">${license.receiver || 'N/A'}</strong></p>
+                            <p class="text-emerald-800 font-mono"><span class="text-slate-500">📞 फोन:</span> <strong>${license.phone || 'N/A'}</strong></p>
+                            <p class="text-blue-800 font-mono text-[11px]"><span class="text-slate-500">📅 मिति:</span> <strong>${license.dateHanded || 'N/A'}</strong></p>
+                        </div>
+                    `;
+                }
+
+                const row = document.createElement('tr');
+                row.className = "hover:bg-slate-50 transition text-xs sm:text-sm";
+                row.innerHTML = `
+                    <td class="p-3">
+                        <p class="font-bold text-[#2b415a]">बक्स नं ${license.boxNumber}</p>
+                        <p class="text-xs text-slate-500">📍 ${boxLoc}</p>
+                    </td>
+                    <td class="p-3 font-mono text-slate-700 font-semibold">${license.id}</td>
+                    <td class="p-3 font-bold text-slate-900">${license.name}</td>
+                    <td class="p-3">${handoutDetailsHTML}</td>
+                    <td class="p-3 text-right">
+                        ${license.status === 'In Box' ? 
+                            `<button type="button" class="handout-btn bg-[#28a745] hover:bg-[#218838] text-white px-3 py-1 rounded text-xs font-bold shadow-sm transition">बुझाउनुहोस्</button>` : 
+                            `<span class="inline-block text-xs font-bold text-emerald-700 bg-emerald-100 border border-emerald-300 px-2 py-0.5 rounded">वितरण भइसकेको</span>`
+                        }
+                    </td>
+                `;
+
+                const btn = row.querySelector('.handout-btn');
+                if (btn) {
+                    btn.addEventListener('click', () => openHandoutModal(license));
+                }
+
+                tableBody.appendChild(row);
+            });
+
+            updateStatsOnly();
+        }
+
+        function applySearchFilters() {
+            const qLic = inputLic.value.trim().toLowerCase();
+            const qName = inputName.value.trim().toLowerCase();
+            const qMob = inputMobile.value.trim().toLowerCase();
+
+            const hasFilter = qLic !== "" || qName !== "" || qMob !== "";
+            if (hasFilter) resetBtn.classList.remove('hidden');
+            else resetBtn.classList.add('hidden');
+
+            const filtered = licenses.filter(l => {
+                const matchLic = qLic === "" || (l.id || "").toLowerCase().includes(qLic);
+                const matchName = qName === "" || (l.name || "").toLowerCase().includes(qName) || (l.receiver || "").toLowerCase().includes(qName);
+                const matchMob = qMob === "" || (l.phone || "").toLowerCase().includes(qMob) || String(l.boxNumber || "").toLowerCase().includes(qMob) || (l.boxLocation || "").toLowerCase().includes(qMob);
+                return matchLic && matchName && matchMob;
+            });
+
+            renderTableAndBoxes(filtered, hasFilter ? "Filtered Results" : "All Records");
+        }
+
+        document.getElementById('oms-search-form').addEventListener('submit', (e) => {
+            e.preventDefault();
+            applySearchFilters();
+        });
+
+        [inputLic, inputName, inputMobile].forEach(inp => {
+            inp.addEventListener('input', applySearchFilters);
+        });
+
+        window.resetSearch = function() {
+            switchSection('search-section');
+            inputLic.value = "";
+            inputName.value = "";
+            inputMobile.value = "";
+            resetBtn.classList.add('hidden');
+            document.getElementById('main-panel-title').innerText = "search license";
+            renderTableAndBoxes(licenses, "All Records");
+        };
+        resetBtn.addEventListener('click', window.resetSearch);
+
+        // Quick filters when clicking the 4 right-side OMS Stat Cards
+        window.filterTodayDistributed = function() {
+            switchSection('search-section');
+            const todayBsDate = getAutoNepaliDate();
+            const list = licenses.filter(l => l.status === 'Distributed' && (l.dateHanded || "").includes(todayBsDate));
+            resetBtn.classList.remove('hidden');
+            document.getElementById('main-panel-title').innerText = "today's distributed licenses";
+            renderTableAndBoxes(list, `Today (${todayBsDate})`);
+        };
+
+        window.filterInBoxOnly = function() {
+            switchSection('search-section');
+            const list = licenses.filter(l => l.status === 'In Box');
+            resetBtn.classList.remove('hidden');
+            document.getElementById('main-panel-title').innerText = "received (in box) licenses";
+            renderTableAndBoxes(list, "In Box Only");
+        };
+
+        window.filterDistributedReport = function() {
+            switchSection('search-section');
+            const list = licenses.filter(l => l.status === 'Distributed');
+            resetBtn.classList.remove('hidden');
+            document.getElementById('main-panel-title').innerText = "distributed licenses report";
+            renderTableAndBoxes(list, "Distributed Only");
+        };
+
+        function openHandoutModal(license) {
+            currentOriginalName = license.name;
+            document.getElementById('modal-doc-id').value = license.docId;
+            
+            document.getElementById('modal-license-info').innerHTML = `
+                <div class="flex items-center justify-between font-bold border-b border-emerald-200 pb-1.5 mb-1.5">
+                    <span class="text-[#2b415a]">📦 बक्स नं: ${license.boxNumber || 'N/A'}</span>
+                    <span class="text-slate-600 font-normal">📍 ${license.boxLocation || 'कार्यालय काउन्टर'}</span>
+                </div>
+                <p class="text-slate-800"><span class="text-slate-500 font-medium">लाइसेन्स नं:</span> <strong class="font-mono">${license.id}</strong></p>
+                <p class="text-slate-800"><span class="text-slate-500 font-medium">चालकको नाम:</span> <strong class="font-bold text-emerald-900">${license.name}</strong></p>
+            `;
+            
+            const selfRadio = document.querySelector('input[name="receiver-type"][value="self"]');
+            if (selfRadio) selfRadio.checked = true;
+            
+            toggleReceiverType('self');
+
+            document.getElementById('receiver-phone').value = "";
+            document.getElementById('nepali-date-input').value = getAutoNepaliDate();
+            
+            modal.classList.remove('hidden');
+        }
+    </script>
+</body>
+</html>
